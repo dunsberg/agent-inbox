@@ -6,7 +6,7 @@
 
 <a href="docs/screenshots/zh-CN-expanded.png"><img align="right" width="32%" src="docs/screenshots/zh-CN-expanded.png" alt="简体中文展开面板，显示五个应用的回复和三条未读消息"></a>
 
-Agent Inbox 在一个 Windows 桌面面板中集中显示 **GPT（Codex 桌面版）、Antigravity、Claude Code、ZCode、Kimi 桌面版和 Hermes Agent** 已完成的回复。
+Agent Inbox 在一个 Windows 桌面面板中集中显示 **GPT（Codex 桌面版）、Antigravity、Claude Code、ZCode、Kimi 桌面版、Hermes Agent 和 Grok Bot** 已完成的回复。
 
 **展开面板**后，每个应用的最新回复排在最上方。未读消息会闪动，不会抢占键盘焦点。点击一条消息即可尝试打开原对话。
 
@@ -18,7 +18,7 @@ Agent Inbox 在一个 Windows 桌面面板中集中显示 **GPT（Codex 桌面�
 
 ## 在 Windows 上运行
 
-1. [下载 AgentInbox.exe](https://github.com/dunsberg/agent-inbox/releases/latest/download/AgentInbox.exe)，放在准备长期使用的文件夹中。这个独立文件已包含 Python、界面组件、六种提示音和对话跳转工具，已在 Windows 11 x64 上测试。
+1. [下载 AgentInbox.exe](https://github.com/dunsberg/agent-inbox/releases/latest/download/AgentInbox.exe)，放在准备长期使用的文件夹中。这个独立文件已包含 Python、界面组件、七种提示音和对话跳转工具，已在 Windows 11 x64 上测试。
 2. 如果旧版仍在运行，请先从系统托盘退出。双击新版 EXE 即可启动，已有设置和已读记录会保留。
 3. 首次启动默认使用英文。点击 **⋯ → Notification settings**，在 **Language** 中选择 **简体中文**，然后点击 **保存**。也可右键点击托盘图标打开设置。升级后保留已保存的语言。
 
@@ -55,7 +55,7 @@ Codex 弹出选择框时，GPT 分组会显示带有 **请选择** 的通知和�
 
 ### 选择显示的应用
 
-在 **提醒设置** 中勾选要显示的应用，然后点击 **保存**。默认显示全部六个应用。隐藏的应用仍在本地记录历史，但不会响铃或计入未读总数。重新显示后可查看剩余未读消息。即使全部隐藏，也能点击面板上的按钮重新选择。屏幕高度不足时，面板会自动减少每组显示的行数。把鼠标移到对应分组上，滚动滚轮即可浏览历史。
+在 **提醒设置** 中勾选要显示的应用，然后点击 **保存**。默认显示全部七个应用。隐藏的应用仍在本地记录历史，但不会响铃或计入未读总数。重新显示后可查看剩余未读消息。即使全部隐藏，也能点击面板上的按钮重新选择。屏幕高度不足时，面板会自动减少每组显示的行数。把鼠标移到对应分组上，滚动滚轮即可浏览历史。如果仍放不下所有分组，可在应用标题上滚动滚轮查看其余分组。
 
 ### 提示音和登录启动
 
@@ -67,10 +67,11 @@ Codex 弹出选择框时，GPT 分组会显示带有 **请选择** 的通知和�
 | ZCode | 低音鼓点 |
 | Kimi | 玻璃风铃 |
 | Hermes | 双音短笛 |
+| Grok | 电子脉冲 |
 
-升级后会保留原来的音效选择，包括重复的音效和静音设置。如果想给六个应用分别设置不同的声音，在 **提醒设置** 中点击 **恢复默认音效**，再点击 **保存**。这只会重置六个应用的音效分配。
+升级后会保留原来的音效选择，包括重复的音效和静音设置。如果想给七个应用分别设置不同的声音，在 **提醒设置** 中点击 **恢复默认音效**，再点击 **保存**。这只会重置七个应用的音效分配。
 
-每个应用都可以从六种提示音中任选一种，也可以选择 **静音**。点击 **试听** 可预听效果。**新回复提示音** 默认开启，**提示音量** 只影响本程序。启动时不会为旧消息补响。每次检查时，每个应用最多响一次，折叠或隐藏到托盘时也能提醒。
+每个应用都可以从七种提示音中任选一种，也可以选择 **静音**。点击 **试听** 可预听效果。**新回复提示音** 默认开启，**提示音量** 只影响本程序。启动时不会为旧消息补响。每次检查时，每个应用最多响一次，折叠或隐藏到托盘时也能提醒。
 
 **登录 Windows 后自动启动** 默认关闭。开启后，程序会在当前用户登录时启动，并在 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下添加 `AgentInbox` 项。移动 EXE 后请从新位置打开并重新保存设置。删除程序前请关闭自动启动。
 
@@ -106,7 +107,7 @@ Agent通知运行时，图标位于 Windows 右下角的系统托盘，不占用
 
 ## 支持范围与限制
 
-程序读取本地应用记录，无需 API 密钥或 Windows 通知历史记录权限。六个来源独立运行。找不到应用或本地数据格式不兼容时，对应分组可能显示 **读取异常**。
+程序读取本地应用记录，无需 API 密钥或 Windows 通知历史记录权限。七个来源独立运行。找不到应用或本地数据格式不兼容时，对应分组可能显示 **读取异常**。
 
 | 来源 | 何时提醒 | 如何打开对话 |
 | --- | --- | --- |
@@ -116,8 +117,9 @@ Agent通知运行时，图标位于 Windows 右下角的系统托盘，不占用
 | ZCode | 本地 CLI 数据库中出现已完成的交互式桌面会话回复 | 打开 ZCode，尝试按唯一标题选择侧栏中的对话。 |
 | Kimi | Kimi 桌面版本地索引中的 Kimi Code 主助手完成一轮回复 | 打开 Kimi，尝试按唯一标题选择侧栏中的对话。暂不支持浏览器聊天和独立的 Kimi CLI。 |
 | Hermes | 本地桌面会话的最终回复。有查看时间记录时自动同步已读。 | 通过 `hermes://open/` 和会话编号打开对话。 |
+| Grok | Grok Bot 桌面版中 bot 发来的新消息，标题是 bot 的名字，旁边显示它的头像。同一次检查内的多条消息只显示最新一条。在 Grok 里静音或隐藏的 bot 不会提醒。只读取 Grok Bot 当前登录的账号。切换账号后，之前的消息仍保留在历史中。已读状态按 bot 的最后查看时间同步。 | 通过 `grokbot://app/v1/agent` 打开对应的 bot。不包含 Grok 命令行、grok.com 网页和 Cursor 编辑器。目前只在 macOS 上测试过。 |
 
-应用图标保存在 %LOCALAPPDATA%\AgentInbox\icons。替换同名文件（GPT.ico, Antigravity.ico, Claude.ico, ZCode.ico, Kimi.ico, Hermes.ico）并重启即可更换图标。缺少图标时，程序会尝试从已安装的应用中提取。
+应用图标保存在 %LOCALAPPDATA%\AgentInbox\icons。替换同名文件（GPT.ico, Antigravity.ico, Claude.ico, ZCode.ico, Kimi.ico, Hermes.ico, Grok.ico）并重启即可更换图标。缺少图标时，程序会尝试从已安装的应用中提取。
 
 如需自定义面板及运行中的商店版 Hermes 窗口和任务栏图标，请将 ICO 文件放在 `%LOCALAPPDATA%\AgentInbox\icons\Hermes.ico` 并重启 Agent通知。此操作不会修改安装包。
 
@@ -132,6 +134,8 @@ Agent通知运行时，图标位于 Windows 右下角的系统托盘，不占用
 - `~\.claude\projects`
 - `%APPDATA%\Claude\claude-code-sessions`
 - `%LOCALAPPDATA%\hermes\state.db`
+- `%APPDATA%\Grok Bot\sand-client-persistence`
+- `%APPDATA%\Grok Bot\roster-avatars`
 - `~\.zcode\cli\db`
 - `~\.zcode\v2\tasks-index.sqlite`
 - `%APPDATA%\kimi-desktop\daimon-share\daimon`

@@ -4,7 +4,8 @@ from pathlib import Path
 import struct
 import tempfile
 
-FILES = ("GPT.ico", "Antigravity.ico", "Claude.ico", "ZCode.ico", "Kimi.ico", "Hermes.ico")
+FILES = ("GPT.ico", "Antigravity.ico", "Claude.ico", "ZCode.ico", "Kimi.ico", "Hermes.ico", "Grok.ico")
+HERMES = FILES[5]
 
 
 def extract(exe):
@@ -46,11 +47,11 @@ def save_missing(target, data, validate, stock_hermes=False):
 
 
 def custom_hermes(folder, validate):
-    target = folder / "icons" / FILES[-1]
+    target = folder / "icons" / HERMES
     if validate(target):
         marker = target.with_suffix(".stock.sha256")
         if marker.is_file() and marker.read_bytes() == hashlib.sha256(target.read_bytes()).hexdigest().encode():
             return None
         return target
-    legacy = folder / FILES[-1]
+    legacy = folder / HERMES
     return legacy if validate(legacy) else None

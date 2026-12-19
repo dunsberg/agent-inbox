@@ -66,14 +66,14 @@ class PanelLanguages(unittest.TestCase):
             pixels.fill(Qt.red)
             legacy = folder/"Hermes.ico"
             self.assertTrue(pixels.save(str(legacy), "ICO"))
-            panel = Mock(icons=[QIcon() for _ in range(6)])
-            with patch.dict(load.__globals__, DIR=folder, paths=lambda:[legacy]*6), patch.object(
+            panel = Mock(icons=[QIcon() for _ in agent_icons.FILES])
+            with patch.dict(load.__globals__, DIR=folder, paths=lambda:[legacy]*len(agent_icons.FILES)), patch.object(
                     agent_icons, "extract", return_value=legacy.read_bytes()) as extract:
                 load(panel)
-                self.assertEqual(extract.call_count, 5)
+                self.assertEqual(extract.call_count, len(agent_icons.FILES)-1)
             self.assertEqual(agent_icons.custom_hermes(folder, ns["valid_icon"]), folder/"icons"/"Hermes.ico")
             legacy.unlink()
-            panel.icons = [QIcon() for _ in range(6)]
+            panel.icons = [QIcon() for _ in agent_icons.FILES]
             with patch.dict(load.__globals__, DIR=folder, paths=Mock(side_effect=AssertionError)):
                 load(panel)
             self.assertTrue(all(not icon.isNull() for icon in panel.icons))
@@ -121,7 +121,7 @@ class PanelLanguages(unittest.TestCase):
             self.addCleanup(db.c.close)
             with db.c:
                 db.c.execute("INSERT INTO notes VALUES (0,'k','t','通知中心','Sample',1,1)")
-            with patch.dict(ns["Panel"].__init__.__globals__, paths=lambda: [None]*6), \
+            with patch.dict(ns["Panel"].__init__.__globals__, paths=lambda: [None]*7), \
                     patch.object(alerts, "Player"), patch.object(ns["QSystemTrayIcon"], "show"):
                 panel = ns["Panel"](db, ns["Monitor"]())
                 self.assertEqual(panel.language, "en")
@@ -220,23 +220,23 @@ class PanelLanguages(unittest.TestCase):
             self.addCleanup(db.c.close)
             saved = dict(language="zh-CN", tones=["wood"]*5, volume=74, sync_reads=False)
             ns["PREF"].write_text(json.dumps(saved))
-            with patch.dict(ns["Panel"].__init__.__globals__, paths=lambda: [None]*6), \
+            with patch.dict(ns["Panel"].__init__.__globals__, paths=lambda: [None]*7), \
                     patch.object(alerts, "Player"), patch.object(ns["QSystemTrayIcon"], "show"):
                 panel = ns["Panel"](db, ns["Monitor"]())
                 self.assertEqual(panel.language, "zh-CN")
-                self.assertEqual(panel.tones, saved["tones"]+["flute"])
+                self.assertEqual(panel.tones, saved["tones"]+["flute", "pulse"])
                 dialog = Preferences(panel)
                 dialog.reset_sounds.click()
                 self.assertEqual([c.currentData() for c in dialog.tones], list(alerts.DEFAULT_TONES))
                 dialog.reject()
-                self.assertEqual(panel.tones, saved["tones"]+["flute"])
+                self.assertEqual(panel.tones, saved["tones"]+["flute", "pulse"])
                 self.assertEqual(json.loads(ns["PREF"].read_text()), saved)
                 dialog = Preferences(panel)
                 dialog.reset_sounds.click()
                 for lang in LANGUAGES:
                     dialog.language.setCurrentIndex(dialog.language.findData(lang))
                     for i, combo in enumerate(dialog.tones):
-                        self.assertEqual(combo.count(), 7)
+                        self.assertEqual(combo.count(), len(alerts.TONE_NAMES))
                         expected = alerts.DEFAULT_TONES[i]
                         self.assertEqual(combo.currentText(), translate(lang, alerts.TONE_NAMES[expected]))
                         dialog.previews[i].click()

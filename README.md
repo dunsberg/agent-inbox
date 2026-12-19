@@ -6,7 +6,7 @@
 
 <a href="docs/screenshots/en-expanded.png"><img align="right" width="32%" src="docs/screenshots/en-expanded.png" alt="Expanded English panel with recent replies from five apps and three unread conversations"></a>
 
-Agent Inbox keeps completed replies from **GPT (Codex desktop)**, **Antigravity**, **Claude Code**, **ZCode**, **Kimi desktop** and **Hermes Agent** in one Windows desktop panel.
+Agent Inbox keeps completed replies from **GPT (Codex desktop)**, **Antigravity**, **Claude Code**, **ZCode**, **Kimi desktop**, **Hermes Agent** and **Grok Bot** in one Windows desktop panel.
 
 In **expanded view**, the latest reply appears at the top of each app’s list. Unread replies pulse without taking keyboard focus. Click a reply to open its conversation.
 
@@ -18,7 +18,7 @@ In **compact view**, only the larger app icons appear. A dot and a pulse indicat
 
 ## Run on Windows
 
-1. [Download AgentInbox.exe](https://github.com/dunsberg/agent-inbox/releases/latest/download/AgentInbox.exe) and save it in a folder where you plan to keep it. The single EXE includes Python, the interface, all six sound cues and the navigation helper. Tested on Windows 11 x64.
+1. [Download AgentInbox.exe](https://github.com/dunsberg/agent-inbox/releases/latest/download/AgentInbox.exe) and save it in a folder where you plan to keep it. The single EXE includes Python, the interface, all seven sound cues and the navigation helper. Tested on Windows 11 x64.
 2. If you have a previous version running, quit it from the tray first. Double-click the new EXE. It uses your existing read state and preferences.
 3. Open **⋯ → Notification settings** or right-click the tray icon and choose **Notification settings**. English is the default on first launch. Upgrading keeps your saved language.
 
@@ -55,7 +55,7 @@ This is one-way. The panel never writes read state back to the source. It uses C
 
 ### Choose which apps appear
 
-In **Notification settings**, check the apps you want and click **Save**. All six are initially selected. Hidden groups still collect local history, without sounds or unread badges. Showing them again restores their unread list. If all are hidden, use the remaining button to reopen settings. The panel reduces the number of rows on smaller screens. Use the wheel over a group to read older replies.
+In **Notification settings**, check the apps you want and click **Save**. All seven are initially selected. Hidden groups still collect local history, without sounds or unread badges. Showing them again restores their unread list. If all are hidden, use the remaining button to reopen settings. The panel reduces the number of rows on smaller screens. Use the wheel over a group to read older replies. If some groups still don’t fit, use the wheel over an app’s title to reach them.
 
 ### Sounds and sign-in
 
@@ -67,10 +67,11 @@ In **Notification settings**, check the apps you want and click **Save**. All si
 | ZCode | Low drum |
 | Kimi | Glass chime |
 | Hermes | Flute duo |
+| Grok | Electronic pulse |
 
-Upgrading keeps your saved sounds, including repeated tones and muted apps. To give each app a different sound, select **Reset sounds** in **Notification settings**, then **Save**. This changes only the six sound assignments.
+Upgrading keeps your saved sounds, including repeated tones and muted apps. To give each app a different sound, select **Reset sounds** in **Notification settings**, then **Save**. This changes only the seven sound assignments.
 
-Each app can use any of the six sounds or **Mute**. Click **Preview** to hear the selected sound. The master switch **Play a sound for new replies** defaults to on. **Volume** only adjusts this panel. Old replies are silent on launch. Each app plays at most once per scan, including when the panel is collapsed or hidden.
+Each app can use any of the seven sounds or **Mute**. Click **Preview** to hear the selected sound. The master switch **Play a sound for new replies** defaults to on. **Volume** only adjusts this panel. Old replies are silent on launch. Each app plays at most once per scan, including when the panel is collapsed or hidden.
 
 **Start when I sign in to Windows** is off by default. When selected, the panel starts after the current Windows user signs in. This adds an `AgentInbox` entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. If you move the EXE, reopen it from its new location and save the settings again. Disable the option before deleting the program.
 
@@ -116,8 +117,9 @@ The panel reads local application records. It does not require API keys or acces
 | ZCode | Final text from a completed, interactive desktop session in the local CLI database | Opens ZCode and tries to select a unique matching sidebar title. |
 | Kimi | A completed main-agent turn in Kimi desktop’s locally indexed Kimi Code sessions | Opens Kimi and tries to select a unique matching sidebar title. Browser chats and the separate Kimi CLI are outside this integration. |
 | Hermes | Completed replies in local desktop sessions. Read sync uses the saved view time when available. | Opens the session via `hermes://open/`. |
+| Grok | A new message from a bot in Grok Bot desktop, titled with the bot’s name and shown with its head. Several messages within one scan appear as the latest one. Bots you muted or hid in Grok stay silent. Only the account signed in to Grok Bot is read. After you switch accounts, earlier messages stay in the history. Read sync uses the bot’s last view time. | Opens the bot via `grokbot://app/v1/agent`. The Grok CLI, grok.com and the Cursor editor are outside this integration. Tested on macOS only. |
 
-Agent Inbox saves icons in `%LOCALAPPDATA%\AgentInbox\icons`. To change one, replace the matching file (GPT.ico, Antigravity.ico, Claude.ico, ZCode.ico, Kimi.ico, Hermes.ico) and restart. Missing icons are extracted from installed apps when available.
+Agent Inbox saves icons in `%LOCALAPPDATA%\AgentInbox\icons`. To change one, replace the matching file (GPT.ico, Antigravity.ico, Claude.ico, ZCode.ico, Kimi.ico, Hermes.ico, Grok.ico) and restart. Missing icons are extracted from installed apps when available.
 
 To use a personal icon for Hermes in the panel and on the running Microsoft Store app window and its taskbar button, place an ICO file at `%LOCALAPPDATA%\AgentInbox\icons\Hermes.ico` and restart Agent Inbox. The installed package stays unchanged.
 
@@ -132,6 +134,8 @@ The panel reads the following local paths.
 - `~\.claude\projects`
 - `%APPDATA%\Claude\claude-code-sessions`
 - `%LOCALAPPDATA%\hermes\state.db`
+- `%APPDATA%\Grok Bot\sand-client-persistence`
+- `%APPDATA%\Grok Bot\roster-avatars`
 - `~\.zcode\cli\db`
 - `~\.zcode\v2\tasks-index.sqlite`
 - `%APPDATA%\kimi-desktop\daimon-share\daimon`

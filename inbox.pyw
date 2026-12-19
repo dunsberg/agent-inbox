@@ -10,6 +10,8 @@ from feeds import Store, Note, NAMES, UUID, Claude, gpt, antigravity
 import alerts, system
 import agent_icons, struct
 from desktop_feeds import hermes, HERMES_DB, HERMES_ID, zcode, Kimi, sidebar_title
+import grok
+from heads import Heads
 from preferences import Preferences
 from receipts import Receipts
 from questions import Questions, PREFIX as QUESTION_PREFIX
@@ -20,7 +22,7 @@ from system import maintain_topmost, hermes_taskbar_icon, app_files as paths
 DIR=system.data_dir()
 DATA=DIR/'inbox.sqlite'
 PREF=DIR/'settings.json'
-COLORS=['#52ddba','#81baff','#ffa784','#baafff','#6eddf1','#f3c66d']
+COLORS=['#52ddba','#81baff','#ffa784','#baafff','#6eddf1','#f3c66d','#ff9ecb']
 FG='#f1f4fb'
 SUB='#a6b1c4'
 MUTED='#919fb6'
@@ -52,6 +54,7 @@ def valid_icon(path):
 
 def uri_for(n):
     if n.app==5 and re.fullmatch(HERMES_ID,n.target):return 'hermes://open/'+n.target
+    if n.app==6 and re.fullmatch(grok.BOT_ID,n.target):return 'grokbot://app/v1/agent?id='+n.target
     if n.app==0 and re.fullmatch(UUID,n.target):return 'codex://threads/'+n.target
     if n.app==2 and re.fullmatch('local_'+UUID,n.target):return 'claude://claude.ai/epitaxy/'+n.target
 
@@ -63,7 +66,7 @@ class Monitor(QObject):
         db=Store(DATA)
         receipts=Receipts()
         questions=Questions()
-        sources=[gpt,antigravity,Claude().scan,zcode,Kimi().scan,hermes]
+        sources=[gpt,antigravity,Claude().scan,zcode,Kimi().scan,hermes,grok.Grok().scan]
         previous=[None]*len(NAMES)
         while not self.stop.is_set():
             for a,source in enumerate(sources):
@@ -152,9 +155,10 @@ class Panel(QWidget):
         self.watch.sync_reads=self.prefs.get('sync_reads',True) is not False
         shown=self.prefs.get('visible',NAMES)
         prior=self.prefs.get('tones')
-        if (isinstance(shown,list) and shown and isinstance(prior,list) and len(prior)==5
-                and HERMES_DB.is_file() and 'Hermes' not in shown):
-            shown=shown+['Hermes']
+        # Settings saved before an app was supported hold fewer tones. Show that app if it is in use.
+        if isinstance(shown,list) and shown and isinstance(prior,list):
+            for app,in_use in ((5,HERMES_DB.is_file),(6,grok.in_use)):
+                if 5<=len(prior)<=app and NAMES[app] not in shown and in_use():shown=shown+[NAMES[app]]
         self.visible_ids=[a for a,name in enumerate(NAMES) if not isinstance(shown,list) or name in shown]
         self.pinned=self.prefs.get('pinned',True)
         self.compact=self.prefs.get('compact',False)
@@ -163,6 +167,7 @@ class Panel(QWidget):
         self.items=[db.items(a) for a in range(len(NAMES))]
         self.errors=['连接中']*len(NAMES)
         self.offsets=[0]*len(NAMES)
+        self.first=0
         self.hits=[]
         self.hover=self.pressed=self.drag=None
         self.status=''
@@ -174,6 +179,7 @@ class Panel(QWidget):
         self.fade.setSingleShot(True)
         self.fade.timeout.connect(lambda:self.notice(''))
         self.icons=[QIcon() for _ in NAMES]
+        self.heads=Heads()
         self.icon_retry=QTimer(self)
         self.icon_retry.timeout.connect(self.load_missing_icons)
         self.load_missing_icons()
@@ -263,10 +269,13 @@ class Panel(QWidget):
     def resize_panel(self):
         count=len(self.visible_ids)
         available=self.screen().availableGeometry().height()-TOP-57
-        capacity=(available//max(count,1)-HEAD-6)//RH
+        # A small screen can't hold every group. The wheel then moves through them.
+        self.shown=max(1,min(count,available//(HEAD+RH+6)))
+        self.first=max(0,min(self.first,count-self.shown))
+        capacity=(available//self.shown-HEAD-6)//RH
         self.display_rows=max(1,min(capacity,self.rows))
         self.block=HEAD+self.display_rows*RH+6
-        self.setFixedSize(WIDTH,112 if self.compact or not count else TOP+count*self.block+37)
+        self.setFixedSize(WIDTH,112 if self.compact or not count else TOP+self.shown*self.block+37)
     def layout_change(self,rows,persist=True):
         old=self.height()
         self.compact=not rows
@@ -285,6 +294,7 @@ class Panel(QWidget):
         self.clock.start(55 if num and self.isVisible() else 15000)
         self.update()
     def scanned(self,a,changed,error):
+        if a==6 and (changed or error!=self.errors[a]):self.heads.refresh()
         self.errors[a]=error
         if changed:
             after=self.db.items(a)
@@ -394,10 +404,12 @@ class Panel(QWidget):
             box(12,52,w-24,46,'#283749' if hot else '#1b2432')
             label(15,52,w-30,46,t('所有应用已隐藏  ·  点击选择要显示的应用'),COLORS[0],13,True,Qt.AlignCenter)
             return
-        # 360 divides evenly for all one-to-six app layouts at the current width.
+        # An even total leaves the same margin on both sides for any number of apps.
         pitch=(w-18)//count
+        pitch-=pitch*count%2
         left=(w-(pitch*count-6))//2
-        for slot,a in enumerate(self.visible_ids):
+        groups=self.visible_ids if self.compact else self.visible_ids[self.first:self.first+self.shown]
+        for slot,a in enumerate(groups):
             items=self.items[a]
             c=COLORS[a]
             unread=self.counts[a]
@@ -460,12 +472,23 @@ class Panel(QWidget):
                 if n.unread:box(16,yy,w-32,RH-2,c,7,.045+.13*blink)
                 elif j or not selected:box(26,yy,w-53,1,'#2b3545',0)
                 if selected:box(16,yy,w-32,RH-2,'#e2edff',7,.075)
-                if n.unread:box(23,yy+12,6,6,c,3,.45+.55*blink)
+                # Every Grok row shows which bot wrote it. The unread dot then sits on its head.
+                indent=32 if a==6 else 0
+                if indent:self.heads.draw(p,QRect(23,yy+10,32,32),n.target)
+                if n.unread and indent:
+                    box(47,yy+7,11,11,'#111823',5.5)
+                    box(49,yy+9,7,7,c,3.5)
+                elif n.unread:box(23,yy+12,6,6,c,3,.45+.55*blink)
                 alpha=.68+.32*blink if n.unread else 1
-                label(35,yy+3,260 if len(date)==5 else 225,23,title,c if n.unread else '#e2e8f2',13,True,alpha=alpha)
+                label(35+indent,yy+3,(260 if len(date)==5 else 225)-indent,23,title,c if n.unread else '#e2e8f2',13,True,alpha=alpha)
                 label(w-113,yy+4,83,21,date,MUTED,11,False,Qt.AlignRight)
-                label(35,yy+24,w-65,22,body,FG if n.unread else SUB,12,alpha=alpha)
+                label(35+indent,yy+24,w-65-indent,22,body,FG if n.unread else SUB,12,alpha=alpha)
         if not self.compact:
+            if count>self.shown:
+                # Green while a group out of sight has something unread.
+                away=any(self.counts[a] for a in self.visible_ids if a not in groups)
+                area=self.shown*self.block-6
+                box(w-6,TOP+area*self.first/count,3,area*self.shown/count,COLORS[0] if away else '#53617a',1.5)
             online=sum(not self.errors[i] for i in self.visible_ids)
             box(19,h-22,7,7,'#51d8ad' if online==count else '#ffad7c',3.5)
             label(34,h-32,w-45,27,t(self.status) if self.status else t('本地监听')+'  '+str(online)+'/'+str(count),SUB,11)
@@ -473,12 +496,19 @@ class Panel(QWidget):
     def at(self,pos):
         return next(((key,tip) for rect,key,tip in self.hits if rect.contains(pos)),(None,''))
     def wheelEvent(self,e):
-        if self.compact:return
-        slot=(e.position().toPoint().y()-TOP)//self.block
-        if slot not in range(len(self.visible_ids)):return
-        a=self.visible_ids[slot]
-        d=e.angleDelta().y() or e.pixelDelta().y()
-        self.offsets[a]=max(0,min(len(self.items[a])-self.display_rows,self.offsets[a]+(-1 if d>0 else 1)))
+        # A touchpad also reports sideways movement and the start and end of a gesture.
+        turn=e.angleDelta().y() or e.pixelDelta().y()
+        if self.compact or not turn:return
+        slot,inside=divmod(e.position().toPoint().y()-TOP,self.block)
+        if slot not in range(min(self.shown,len(self.visible_ids))):return
+        a=self.visible_ids[self.first+slot]
+        step=-1 if turn>0 else 1
+        hidden=len(self.visible_ids)-self.shown
+        offset=max(0,min(len(self.items[a])-self.display_rows,self.offsets[a]+step))
+        # Over a title, or at the end of a group's replies, the wheel moves through the groups.
+        if hidden>0 and (inside<HEAD or offset==self.offsets[a]):
+            self.first=max(0,min(hidden,self.first+step))
+        else:self.offsets[a]=offset
         QToolTip.hideText()
         self.hover=None
         self.update()

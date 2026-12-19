@@ -14,14 +14,16 @@ from system import current_startup, play_wave, set_startup, startup_command
 VERSION = "0.7.5"
 TONE_NAMES = {
     "wood": "木鱼双击", "water": "水滴上滑", "strings": "三拍拨弦",
-    "drum": "低音鼓点", "glass": "玻璃风铃", "flute": "双音短笛", "off": "静音",
+    "drum": "低音鼓点", "glass": "玻璃风铃", "flute": "双音短笛",
+    "pulse": "电子脉冲", "off": "静音",
 }
 AVAILABLE_TONES = tuple(key for key in TONE_NAMES if key != "off")
 # Match the app order in feeds.NAMES. Saved choices take precedence.
-DEFAULT_TONES = ("wood", "water", "strings", "drum", "glass", "flute")
+DEFAULT_TONES = ("wood", "water", "strings", "drum", "glass", "flute", "pulse")
 TONE_LEVELS = {  # Duration in seconds and peak level at full volume.
     "wood": (.39, .86), "water": (.49, .53), "strings": (.78, .65),
     "drum": (.47, .89), "glass": (.82, .53), "flute": (.52, .48),
+    "pulse": (.46, .50),
 }
 RATE = 32000
 
@@ -39,7 +41,21 @@ def read_options(prefs):
     return bool(prefs.get("sound", True)), tones, max(1, min(volume, 100))
 
 
+def _pulse(t):
+    """Three soft electronic blips on one note, each quieter than the last."""
+    value = 0
+    for start, level in ((0, 1), (.095, .62), (.19, .38)):
+        u = t - start
+        if u < 0:
+            break
+        phase = tau*830.61*u
+        value += level*(1-exp(-420*u))*exp(-21*u)*sin(phase + 1.7*exp(-34*u)*sin(2*phase))
+    return value
+
+
 def _voice(tone, t):
+    if tone == "pulse":
+        return _pulse(t)
     if tone == "flute":
         u, hz = (t, 587.33) if t < .19 else (t-.19, 880)
         phase = tau*hz*u

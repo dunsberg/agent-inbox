@@ -7,6 +7,7 @@ import time
 
 from feeds import AG, CODEX, DESKTOP, HOME, UUID, db
 from desktop_feeds import HERMES_DB, K_DB, KIMI
+import grok
 from system import claude_foreground
 
 TASKS = HOME / ".zcode/v2/tasks-index.sqlite"
@@ -163,7 +164,7 @@ class Receipts:
             self.badges[app].intersection_update(k for notes in groups.values() for k, _ in notes)
         if not groups:
             return False
-        reader = (codex, antigravity, claude, self.zcode, self.kimi, hermes)[app]
+        reader = (codex, antigravity, claude, self.zcode, self.kimi, hermes, grok.viewed)[app]
         try:
             keys = list(reader(groups))
         except (sqlite3.Error, OSError, ValueError, TypeError, KeyError):
