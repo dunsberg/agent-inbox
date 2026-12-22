@@ -1,10 +1,12 @@
 """Local reply events from ZCode desktop, Hermes and Kimi desktop's agent sessions."""
 from collections import Counter
 import json
+import logging
 from pathlib import Path
 import re
+import sqlite3
 
-from feeds import db, clean, Note, UUID
+from feeds import db, clean, Note, ShardState, UUID
 import system
 
 Z_DB = Path.home() / ".zcode/cli/db/db.sqlite"
@@ -16,10 +18,65 @@ K_ROOT = DAIMON / "runtime/kimi-code/home/sessions"
 
 HERMES_DB = system.hermes_data() / "state.db"
 HERMES_ID = r"[A-Za-z0-9_][A-Za-z0-9_-]{0,159}"
+HERMES_PROFILE = r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
+_SQLITE_TRANSIENT = (5, 6)  # SQLITE_BUSY, SQLITE_LOCKED
+_DEFAULT_SHARD, _LISTING_SHARD = "", "*"
+_warned_shards = set()
 
 
-def hermes(since):
-    with db(HERMES_DB) as c:
+def _transient_sqlite_error(err):
+    code = getattr(err, "sqlite_errorcode", None)
+    return code is not None and (code & 0xFF) in _SQLITE_TRANSIENT
+
+
+def _warn_hermes_shard(shard, err):
+    key = (shard, type(err).__name__)
+    if key not in _warned_shards:
+        _warned_shards.add(key)
+        label = {_DEFAULT_SHARD: "default db", _LISTING_SHARD: "profiles dir"}.get(shard, f"profile {shard}")
+        logging.warning("Hermes %s unavailable, will retry from checkpoint: %s", label, type(err).__name__)
+
+
+def hermes_profiles(base=None, strict=False):
+    folder = (base or HERMES_DB).parent / "profiles"
+    try:
+        entries = sorted(folder.iterdir())
+    except FileNotFoundError:
+        return {}
+    except OSError:
+        if strict:
+            raise
+        return {}
+    return {
+        p.name: p / "state.db"
+        for p in entries
+        if re.fullmatch(HERMES_PROFILE, p.name) and (p / "state.db").is_file()
+    }
+
+
+def hermes_in_use(base=None):
+    root = base or HERMES_DB
+    return root.is_file() or bool(hermes_profiles(root))
+
+
+def hermes_agent(target):
+    agent, sep, sid = (target or "").partition("/")
+    if sep and re.fullmatch(HERMES_PROFILE, agent) and re.fullmatch(HERMES_ID, sid):
+        return agent
+    return None
+
+
+def hermes_session_db(target, base=None, profiles=None):
+    root = base or HERMES_DB
+    agent = hermes_agent(target)
+    if agent:
+        db_path = (hermes_profiles(root) if profiles is None else profiles).get(agent)
+        return (db_path, target.partition("/")[2]) if db_path else None
+    return (root, target) if re.fullmatch(HERMES_ID, target or "") else None
+
+
+def _query_hermes_db(path, since, agent=None):
+    with db(path) as c:
         rows = c.execute("""
             SELECT m.id,m.session_id,s.title,m.content,m.timestamp
             FROM messages m JOIN sessions s ON s.id=m.session_id
@@ -32,8 +89,65 @@ def hermes(since):
             if not isinstance(sid, str) or not re.fullmatch(HERMES_ID, sid):
                 continue
             body = clean(text) if isinstance(text, str) else ""
-            if body:
-                yield Note(5, f"h:{sid}:{mid}", sid, clean(title, 96), body, at)
+            if not body:
+                continue
+            key = f"h:{agent}:{sid}:{mid}" if agent else f"h:{sid}:{mid}"
+            target = f"{agent}/{sid}" if agent else sid
+            yield Note(5, key, target, clean(title, 96), body, at)
+
+
+def hermes(since, shards=None):
+    track = shards is not None
+    shards = shards or {}
+
+    def since_for(*names):
+        checkpoints = [shards[n] for n in names if shards.get(n) is not None]
+        return min([since, *checkpoints])
+
+    has_default = HERMES_DB.exists()
+    if not has_default and not (HERMES_DB.parent / "profiles").exists():
+        raise FileNotFoundError(HERMES_DB)
+
+    jobs = []
+    if has_default:
+        jobs.append((_DEFAULT_SHARD, HERMES_DB, None, since_for(_DEFAULT_SHARD)))
+    elif track and _DEFAULT_SHARD in shards:
+        yield ShardState(_DEFAULT_SHARD, since_for(_DEFAULT_SHARD))
+
+    try:
+        profiles = hermes_profiles(strict=True)
+    except OSError as err:
+        _warn_hermes_shard(_LISTING_SHARD, err)
+        if track:
+            yield ShardState(_LISTING_SHARD, since_for(_LISTING_SHARD))
+        profiles = None
+
+    if profiles is not None:
+        if track and _LISTING_SHARD in shards:
+            yield ShardState(_LISTING_SHARD, remove=True)
+        for name, db_path in profiles.items():
+            jobs.append((name, db_path, name, since_for(name, _LISTING_SHARD)))
+        if track:
+            for name in shards:
+                if name not in (_DEFAULT_SHARD, _LISTING_SHARD) and name not in profiles:
+                    yield ShardState(name, since_for(name, _LISTING_SHARD))
+
+    for shard, db_path, agent, begin in jobs:
+        try:
+            notes = list(_query_hermes_db(db_path, begin, agent))
+        except sqlite3.Error as err:
+            if _transient_sqlite_error(err):
+                raise
+            _warn_hermes_shard(shard, err)
+            if track:
+                yield ShardState(shard, begin)
+            continue
+        yield from notes
+        if track:
+            yield ShardState(shard, None)
+
+
+hermes.sharded = True
 
 
 def zcode(since):
