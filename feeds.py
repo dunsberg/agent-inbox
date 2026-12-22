@@ -35,6 +35,12 @@ class Note:
     at:float
     unread:bool=False
 
+@dataclass(frozen=True)
+class ShardState:
+    shard:str
+    retry_since:float|None=None
+    remove:bool=False
+
 def gpt(since):
     with db(CODEX/'thread_history_1.sqlite') as h, db(CODEX/'state_5.sqlite') as s:
         recent = h.execute("""select thread_id,turn_id,final_agent_item_id,completed_at
@@ -71,6 +77,31 @@ def antigravity(since):
             if body:
                 turn=user_time if user>=0 else str(step)
                 yield Note(1,'a:'+tid+':'+turn,tid,clean(title,96),body,ts)
+
+def _inherited_claude_session(sid):
+    for path in CLAUDE.glob('*/'+sid+'.jsonl'):
+        with path.open('rb') as f:
+            for line in f:
+                if b'"entrypoint"' not in line and b'entrypointInherited' not in line: continue
+                try: return json.loads(line).get('entrypointInherited') is True
+                except (ValueError,AttributeError): continue
+    return False
+
+def _desktop_claude_sessions():
+    listed=set()
+    for path in DESKTOP.glob('*/*/local_*.json'):
+        try: listed.add(json.loads(path.read_bytes())['cliSessionId'])
+        except (ValueError,KeyError,TypeError,OSError): continue
+    return listed
+
+def _stale_claude_targets(targets):
+    stale=set()
+    for sid in targets:
+        if not re.fullmatch(UUID,sid): continue
+        try:
+            if _inherited_claude_session(sid): stale.add(sid)
+        except OSError: continue
+    return stale-_desktop_claude_sessions() if stale else stale
 
 class Claude:
     def __init__(self):
@@ -114,35 +145,55 @@ class Claude:
                     if at<since:continue
                     sid=path.stem
                     key='c:'+sid+':'+(msg.get('id') or d['uuid'])
-                    self.pending[key]=(sid,body,at,d.get('entrypoint')=='claude-desktop',Path(d.get('cwd') or '').name)
+                    self.pending[key]=(sid,body,at,d.get('entrypoint')=='claude-desktop',
+                                       Path(d.get('cwd') or '').name,d.get('entrypointInherited') is True)
                 self.offset[path]=offset
-        for key,(sid,body,at,desktop,folder) in list(self.pending.items()):
+        for key,(sid,body,at,desktop,folder,inherited) in list(self.pending.items()):
             if desktop and sid not in self.meta and time.time()-at<8: continue
+            if inherited and sid not in self.meta:
+                del self.pending[key]
+                continue
             link,title=self.meta.get(sid,(sid,''))
             yield Note(2,key,link,title or folder,body,at)
             del self.pending[key]
+    scan.prune=_stale_claude_targets
 
 class Store:
     def __init__(self,path):
+        self.pruned=set()
         self.c=sqlite3.connect(path,timeout=4)
         self.c.execute("""create table if not exists notes
             (app integer,k text primary key,target text,title text,body text,at real,unread integer)""")
         self.c.execute("create table if not exists sync(app integer primary key, last real, born real)")
+        self.c.execute("""create table if not exists shards
+            (app integer,shard text,retry_since real,primary key(app,shard))""")
     def items(self,app):
         return [Note(*r) for r in self.c.execute("select * from notes where app=? order by at desc,rowid desc",(app,))]
     def read(self,app,key=None):
         with self.c:
             self.c.execute("update notes set unread=0 where app=? and (? is null or k=?)",(app,key,key))
+    def _prune(self,app,prune):
+        if prune is None or app in self.pruned: return ()
+        targets=[t for t, in self.c.execute("select distinct target from notes where app=?",(app,))]
+        self.pruned.add(app)
+        return prune(targets) if targets else ()
     def collect(self,app,reader,start):
         now=time.time()
         row=self.c.execute("select last,born from sync where app=?",(app,)).fetchone()
         born=row[1] if row else start
         since=row[0]-120 if row else start-86400*7
-        entries=sorted(reader(since),key=lambda n:n.at,reverse=True)
+        shards=(dict(self.c.execute("select shard,retry_since from shards where app=?",(app,)))
+                if getattr(reader,'sharded',False) else None)
+        raw=list(reader(since) if shards is None else reader(since,shards))
+        updates=[item for item in raw if isinstance(item,ShardState)]
+        entries=sorted((item for item in raw if not isinstance(item,ShardState)),key=lambda n:n.at,reverse=True)
         if not row:
             entries=[n for n in entries if n.at>=born]+[n for n in entries if n.at<born][:3]
         changed=False
+        stale=self._prune(app,getattr(reader,'prune',None))
         with self.c:
+            for target in stale:
+                changed|=self.c.execute("delete from notes where app=? and target=?",(app,target)).rowcount>0
             for n in entries:
                 cur=self.c.execute("insert or ignore into notes values(?,?,?,?,?,?,?)",
                   (app,n.key,n.target,n.title,n.body,n.at,int(n.at>=born)))
@@ -152,4 +203,10 @@ class Store:
                     (select k from notes where app=? order by at desc limit 100) and at<?""",(app,app,now-120))
             if not row or now-row[0]>45 or changed:
                 self.c.execute("insert or replace into sync values(?,?,?)",(app,now,born))
+            if shards is not None:
+                for u in updates:
+                    if u.remove:
+                        self.c.execute("delete from shards where app=? and shard=?",(app,u.shard))
+                    else:
+                        self.c.execute("insert or replace into shards values(?,?,?)",(app,u.shard,u.retry_since))
         return changed

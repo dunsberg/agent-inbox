@@ -6,7 +6,7 @@ import sqlite3
 import time
 
 from feeds import AG, CODEX, DESKTOP, HOME, UUID, db
-from desktop_feeds import HERMES_DB, K_DB, KIMI
+from desktop_feeds import HERMES_DB, K_DB, KIMI, hermes_profiles, hermes_session_db
 import grok
 from system import claude_foreground
 
@@ -97,11 +97,22 @@ def claude(groups):
 
 
 def hermes(groups):
-    with db(HERMES_DB) as c:
-        for target, notes in groups.items():
-            row = c.execute("SELECT last_read_at FROM sessions WHERE id=?", (target,)).fetchone()
+    by_db = defaultdict(dict)
+    profiles = hermes_profiles(HERMES_DB)
+    for target, notes in groups.items():
+        resolved = hermes_session_db(target, HERMES_DB, profiles)
+        if resolved:
+            by_db[resolved[0]][resolved[1]] = notes
+    for path, sessions in by_db.items():
+        try:
+            with db(path) as c:
+                rows = [(sid, c.execute("SELECT last_read_at FROM sessions WHERE id=?", (sid,)).fetchone())
+                        for sid in sessions]
+        except (sqlite3.Error, OSError):
+            continue
+        for sid, row in rows:
             if row and isinstance(row[0], (float, int)) and 0 < row[0] <= time.time()+1:
-                yield from (key for key, at in notes if at <= row[0])
+                yield from (key for key, at in sessions[sid] if at <= row[0])
 
 
 class Receipts:

@@ -9,7 +9,8 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from feeds import Store, Note, NAMES, UUID, Claude, gpt, antigravity
 import alerts, system
 import agent_icons, struct
-from desktop_feeds import hermes, HERMES_DB, HERMES_ID, zcode, Kimi, sidebar_title
+from desktop_feeds import (hermes, hermes_agent, hermes_in_use, HERMES_DB,
+                           HERMES_ID, zcode, Kimi, sidebar_title)
 import grok
 from heads import Heads
 from preferences import Preferences
@@ -159,7 +160,7 @@ class Panel(QWidget):
         prior=self.prefs.get('tones')
         # Settings saved before an app was supported hold fewer tones. Show that app if it is in use.
         if isinstance(shown,list) and shown and isinstance(prior,list):
-            for app,in_use in ((5,HERMES_DB.is_file),(6,grok.in_use)):
+            for app,in_use in ((5,lambda:hermes_in_use(HERMES_DB)),(6,grok.in_use)):
                 if 5<=len(prior)<=app and NAMES[app] not in shown and in_use():shown=shown+[NAMES[app]]
         self.visible_ids=[a for a,name in enumerate(NAMES) if not isinstance(shown,list) or name in shown]
         self.pinned=self.prefs.get('pinned',True)
@@ -470,6 +471,8 @@ class Panel(QWidget):
                 title=self.title_for(n)
                 if a==0 and n.key.startswith(QUESTION_PREFIX):
                     title=t('请选择')+' · '+title
+                elif a==5 and (agent:=hermes_agent(n.target)):
+                    title=agent+' · '+title
                 body=n.body or t('已完成回答')
                 tip=html.escape(title)+'<br>'+html.escape(body)+'<br>'+dt.strftime('%Y-%m-%d %H:%M')+' · '+t('右键显示操作')
                 selected=hit(16,yy,w-32,RH,('row',a,n.key),'<div style="width:300px">'+tip+'</div>')
