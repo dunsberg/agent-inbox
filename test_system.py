@@ -210,6 +210,7 @@ class Jump(unittest.TestCase):
         local = "local_" + self.id
         self.assertEqual(self.jump(2, local), ([("open_uri", ("claude://claude.ai/epitaxy/"+local,))], []))
         self.assertEqual(self.jump(5, "session_1"), ([("open_uri", ("hermes://open/session_1",))], []))
+        self.assertEqual(self.jump(5, "scout/session_1"), ([("foreground", (5,))], [TRIED]))
         self.assertEqual(self.jump(5, "not a session id"), ([("foreground", (5,))], [TRIED]))
         self.assertEqual(self.jump(6, self.id), ([("open_uri", ("grokbot://app/v1/agent?id="+self.id,))], []))
         self.assertEqual(self.jump(6, "bot&id=other"), ([("foreground", (6,))], [TRIED]))
