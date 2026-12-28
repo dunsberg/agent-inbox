@@ -1,9 +1,9 @@
 """Local, read-only sources for the three inboxes."""
 from pathlib import Path
 from datetime import datetime
-from contextlib import closing
 from dataclasses import dataclass
 import json, sqlite3, re, time
+from app_database import db
 import system
 
 HOME = Path.home()
@@ -21,9 +21,6 @@ def clean(s, n=220):
 
 def stamp(s):
     return datetime.fromisoformat(s).timestamp()
-
-def db(path):
-    return closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=.5))
 
 @dataclass(frozen=True)
 class Note:
