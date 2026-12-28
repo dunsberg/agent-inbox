@@ -9,6 +9,7 @@ from feeds import AG, CODEX, DESKTOP, HOME, UUID, db
 from desktop_feeds import HERMES_DB, K_DB, KIMI
 import grok
 from system import claude_foreground
+from written import Written
 
 TASKS = HOME / ".zcode/v2/tasks-index.sqlite"
 KIMI_AGENT = KIMI / "kimi-agent"
@@ -73,10 +74,13 @@ def unique_claude_session(title, target):
     return found
 
 
-def claude(groups):
+def claude(groups, written):
     active = claude_foreground()
     for target, notes in groups.items():
         if not re.fullmatch("local_" + UUID, target):
+            # No desktop record. A terminal session is filed under the name of its transcript.
+            viewed = written.last(target)
+            yield from (key for key, at in notes if at <= viewed)
             continue
         for path in DESKTOP.glob("*/*/" + target + ".json"):
             try:
@@ -85,15 +89,16 @@ def claude(groups):
                 continue
             if not isinstance(record, dict) or record.get("sessionId") != target:
                 continue
+            viewed = written.last(record.get("cliSessionId"))
             focused = record.get("lastFocusedAt")
             if type(focused) is int and 0 < focused <= (time.time()+1)*1000:
-                viewed = focused/1000
+                viewed = max(viewed, focused/1000)
                 # Staying in the same chat doesn't refresh lastFocusedAt.
                 if (active and active[1].strip() and active[1] == record.get("title")
                         and not record.get("isArchived") and any(at > viewed for _, at in notes)
                         and unique_claude_session(active[1], target) and claude_foreground() == active):
                     viewed = time.time()
-                yield from (key for key, at in notes if at <= viewed)
+            yield from (key for key, at in notes if at <= viewed)
 
 
 def hermes(groups):
@@ -107,6 +112,10 @@ def hermes(groups):
 class Receipts:
     def __init__(self):
         self.badges = {3: set(), 4: set()}
+        self.written = Written()
+
+    def claude(self, groups):
+        return claude(groups, self.written)
 
     def zcode(self, groups):
         with db(TASKS) as index:
@@ -164,7 +173,7 @@ class Receipts:
             self.badges[app].intersection_update(k for notes in groups.values() for k, _ in notes)
         if not groups:
             return False
-        reader = (codex, antigravity, claude, self.zcode, self.kimi, hermes, grok.viewed)[app]
+        reader = (codex, antigravity, self.claude, self.zcode, self.kimi, hermes, grok.viewed)[app]
         try:
             keys = list(reader(groups))
         except (sqlite3.Error, OSError, ValueError, TypeError, KeyError):

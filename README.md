@@ -53,7 +53,7 @@ Agent Inbox reads structured questions from active local Codex session files. It
 
 Open a conversation directly in its desktop app to stop the corresponding replies flashing. Once the app records the view, the next scan (about every 2.5 seconds) updates the count and keeps the replies in history. Other conversations keep their own status. Disable **Mark as read when viewed in the original app** in **Notification settings** to use manual acknowledgement only.
 
-This is one-way. The panel never writes read state back to the source. It uses Codex turn receipts, Antigravity view times, Claude desktop focus times and the foreground conversation’s exact, unique title, and completed conversation and unread indicators in ZCode and Kimi. The latter two are estimates and may lag or differ from what you saw. Terminal-only Claude sessions and clients without usable view data still need a click in the panel.
+This is one-way. The panel never writes read state back to the source. It uses Codex turn receipts, Antigravity view times, Claude desktop focus times and the foreground conversation’s exact, unique title, and completed conversation and unread indicators in ZCode and Kimi. The latter two are estimates and may lag or differ from what you saw. Writing in a Claude conversation also marks the replies above your message as read. In terminal-only Claude sessions that is the only sign, so a reply you don’t answer still needs a click in the panel. So do replies from clients without usable view data.
 
 ### Choose which apps appear
 
